@@ -1,5 +1,9 @@
 # TrialForge AI
 
+[![Android CI](https://github.com/mildfriend3-blip/trailforge/actions/workflows/android-ci.yml/badge.svg?branch=main)](https://github.com/mildfriend3-blip/trailforge/actions/workflows/android-ci.yml)
+[![Download APK](https://img.shields.io/badge/Download-Android%20APK-168BCE?style=for-the-badge&logo=android&logoColor=white)](https://github.com/mildfriend3-blip/trailforge/actions/runs/52525304289)
+[![GitHub Releases](https://img.shields.io/badge/GitHub-Releases-24292F?style=for-the-badge&logo=github)](https://github.com/mildfriend3-blip/trailforge/releases)
+
 **AI-powered clinical study build platform transforming digital protocols into structured CRF specifications, candidate SDTM mappings, and evidence-linked study documentation.**
 
 Developed by **SyntaxTerrors** for **NEST 3.0 — Problem Statement 03**.  
@@ -9,9 +13,17 @@ Package ID: `com.syntaxterrors.trialforgeai` | Version: `1.0.0` (`versionCode = 
 
 ---
 
-## Download Latest Version
+## 📲 Download TrialForge AI
 
-> **Repository Placeholder**: Once hosted on GitHub at `<GITHUB_OWNER>/TrialForge-AI`, download prebuilt binaries from the repository's **Releases** page (`https://github.com/<GITHUB_OWNER>/TrialForge-AI/releases`) or from the **Actions** tab workflow artifacts.
+### <a href="https://github.com/mildfriend3-blip/trailforge/releases">⬇️ Download APK from GitHub Releases</a>
+
+The latest successful CI build is also available for testing:
+
+**[Open the latest successful APK build — GitHub Actions Run #10](https://github.com/mildfriend3-blip/trailforge/actions/runs/52525304289)**
+
+Open the run's **Artifacts** section and download `TrialForgeAI-debug-apk`. Extract the ZIP to get the APK and checksum. Actions artifacts expire after the retention period; GitHub Releases are the permanent public download location.
+
+> **Current build:** Debug testing APK, version 1.0.0. It is intended for installation and evaluation, not production Play Store distribution. A release asset will appear in GitHub Releases after the tagged release workflow completes.
 
 ### Which Build Should You Download?
 
@@ -23,7 +35,7 @@ Package ID: `com.syntaxterrors.trialforgeai` | Version: `1.0.0` (`versionCode = 
 
 ### Android Installation Instructions
 
-1. Download the desired `.apk` file from **GitHub Releases** (or extract the `TrialForgeAI-debug-apk` artifact from **GitHub Actions**) along with `SHA256SUMS.txt`.
+1. Download the desired `.apk` file from **GitHub Releases** (or extract the `TrialForgeAI-debug-apk` artifact from **GitHub Actions**) along with the checksum file included in the download.
 2. Verify file integrity before installing:
    ```bash
    # Linux
