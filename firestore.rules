@@ -1,0 +1,364 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function studyExists(userId, studyId) {
+      return exists(/databases/$(database)/documents/users/$(userId)/studies/$(studyId));
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120 &&
+             (!('email' in data) || (data.email is string && data.email.size() <= 254)) &&
+             (!('organization' in data) || (data.organization is string && data.organization.size() <= 150)) &&
+             (!('role' in data) || (data.role is string && data.role in ['Clinical Data Manager', 'Study Designer', 'Principal Investigator', 'Researcher'])) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidStudy(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.title is string && data.title.size() >= 2 && data.title.size() <= 200 &&
+             data.protocolCode is string && data.protocolCode.size() >= 1 && data.protocolCode.size() <= 64 &&
+             data.phase is string && data.phase.size() >= 1 && data.phase.size() <= 40 &&
+             (!('therapeuticArea' in data) || (data.therapeuticArea is string && data.therapeuticArea.size() <= 120)) &&
+             (!('description' in data) || (data.description is string && data.description.size() <= 2000)) &&
+             data.status is string && data.status in ['DRAFT', 'PROCESSING', 'IN_REVIEW', 'READY_FOR_EXPORT', 'ARCHIVED'] &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidDocument(data, userId, studyId) {
+      return data.userId is string && data.userId == userId &&
+             data.studyId is string && data.studyId == studyId &&
+             data.fileName is string && data.fileName.size() >= 1 && data.fileName.size() <= 255 &&
+             data.mimeType is string && data.mimeType.size() >= 1 && data.mimeType.size() <= 100 &&
+             data.sizeBytes is int && data.sizeBytes >= 0 && data.sizeBytes <= 26214400 &&
+             data.pageCount is int && data.pageCount >= 0 && data.pageCount <= 2000 &&
+             (!('sha256Hash' in data) || (data.sha256Hash is string && data.sha256Hash.size() <= 128)) &&
+             data.status is string && data.status in ['QUEUED', 'EXTRACTING', 'ANALYZING', 'COMPLETED', 'FAILED'] &&
+             (!('errorMessage' in data) || (data.errorMessage is string && data.errorMessage.size() <= 1000)) &&
+             data.consentGranted is bool &&
+             (!('localCachePath' in data) || (data.localCachePath is string && data.localCachePath.size() <= 500)) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidConcept(data, userId, studyId) {
+      return data.userId is string && data.userId == userId &&
+             data.studyId is string && data.studyId == studyId &&
+             data.documentId is string && data.documentId.size() >= 1 && data.documentId.size() <= 128 &&
+             data.category is string && data.category in [
+               'STUDY_TITLE', 'PROTOCOL_ID', 'STUDY_PHASE', 'STUDY_DESIGN',
+               'OBJECTIVES', 'STUDY_ARMS', 'POPULATION', 'INCLUSION_CRITERIA',
+               'EXCLUSION_CRITERIA', 'PRIMARY_ENDPOINTS', 'SECONDARY_ENDPOINTS',
+               'VISIT_SCHEDULE', 'ASSESSMENTS', 'SAFETY_INFORMATION'
+             ] &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 200 &&
+             data.valueText is string && data.valueText.size() >= 1 && data.valueText.size() <= 4000 &&
+             data.sourcePage is int && data.sourcePage >= 0 && data.sourcePage <= 2000 &&
+             (!('sectionHeading' in data) || (data.sectionHeading is string && data.sectionHeading.size() <= 200)) &&
+             data.sourceExcerpt is string && data.sourceExcerpt.size() <= 4000 &&
+             data.confidence is string && data.confidence in ['HIGH', 'MEDIUM', 'NEEDS_REVIEW', 'UNKNOWN'] &&
+             data.reviewStatus is string && data.reviewStatus in ['PENDING', 'APPROVED', 'EDITED', 'REJECTED'] &&
+             (!('reviewerComment' in data) || (data.reviewerComment is string && data.reviewerComment.size() <= 2000)) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidCrfField(data, userId, studyId) {
+      return data.userId is string && data.userId == userId &&
+             data.studyId is string && data.studyId == studyId &&
+             (!('conceptId' in data) || (data.conceptId is string && data.conceptId.size() <= 128)) &&
+             data.fieldName is string && data.fieldName.size() >= 1 && data.fieldName.size() <= 80 &&
+             data.fieldLabel is string && data.fieldLabel.size() >= 1 && data.fieldLabel.size() <= 200 &&
+             data.dataType is string && data.dataType in ['TEXT', 'INTEGER', 'FLOAT', 'DATE', 'CODELIST', 'BOOLEAN'] &&
+             (!('unit' in data) || (data.unit is string && data.unit.size() <= 60)) &&
+             (!('codelist' in data) || (data.codelist is string && data.codelist.size() <= 1000)) &&
+             data.visitTimepoint is string && data.visitTimepoint.size() <= 200 &&
+             data.requiredField is bool &&
+             data.sourcePage is int && data.sourcePage >= 0 && data.sourcePage <= 2000 &&
+             data.sourceExcerpt is string && data.sourceExcerpt.size() <= 4000 &&
+             data.reviewStatus is string && data.reviewStatus in ['PENDING', 'APPROVED', 'EDITED', 'REJECTED'] &&
+             (!('reviewerComment' in data) || (data.reviewerComment is string && data.reviewerComment.size() <= 2000)) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidSdtmMapping(data, userId, studyId) {
+      return data.userId is string && data.userId == userId &&
+             data.studyId is string && data.studyId == studyId &&
+             (!('crfFieldId' in data) || (data.crfFieldId is string && data.crfFieldId.size() <= 128)) &&
+             (!('conceptId' in data) || (data.conceptId is string && data.conceptId.size() <= 128)) &&
+             data.clinicalConcept is string && data.clinicalConcept.size() >= 1 && data.clinicalConcept.size() <= 200 &&
+             data.sdtmDomain is string && data.sdtmDomain.size() >= 1 && data.sdtmDomain.size() <= 24 &&
+             data.sdtmVariable is string && data.sdtmVariable.size() >= 1 && data.sdtmVariable.size() <= 40 &&
+             data.rationale is string && data.rationale.size() <= 2000 &&
+             data.sourcePage is int && data.sourcePage >= 0 && data.sourcePage <= 2000 &&
+             data.sourceExcerpt is string && data.sourceExcerpt.size() <= 4000 &&
+             data.mappingStatus is string && data.mappingStatus in ['PROPOSED', 'NEEDS_REVIEW', 'APPROVED', 'REJECTED'] &&
+             (!('reviewerComment' in data) || (data.reviewerComment is string && data.reviewerComment.size() <= 2000)) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidValidationIssue(data, userId, studyId) {
+      return data.userId is string && data.userId == userId &&
+             data.studyId is string && data.studyId == studyId &&
+             data.ruleCode is string && data.ruleCode.size() >= 1 && data.ruleCode.size() <= 64 &&
+             data.severity is string && data.severity in ['VALID', 'WARNING', 'NEEDS_REVIEW', 'MISSING_EVIDENCE', 'APPROVED'] &&
+             data.targetType is string && data.targetType.size() >= 1 && data.targetType.size() <= 40 &&
+             data.targetId is string && data.targetId.size() <= 128 &&
+             data.targetLabel is string && data.targetLabel.size() <= 200 &&
+             data.message is string && data.message.size() >= 1 && data.message.size() <= 2000 &&
+             data.resolved is bool &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidAuditEvent(data, userId, studyId) {
+      return data.userId is string && data.userId == userId &&
+             data.studyId is string && data.studyId == studyId &&
+             data.actorName is string && data.actorName.size() >= 1 && data.actorName.size() <= 120 &&
+             data.actionType is string && data.actionType.size() >= 1 && data.actionType.size() <= 64 &&
+             data.targetType is string && data.targetType.size() >= 1 && data.targetType.size() <= 64 &&
+             data.targetId is string && data.targetId.size() <= 128 &&
+             data.summary is string && data.summary.size() >= 1 && data.summary.size() <= 500 &&
+             (!('comment' in data) || (data.comment is string && data.comment.size() <= 2000)) &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    function isValidExportRecord(data, userId, studyId) {
+      return data.userId is string && data.userId == userId &&
+             data.studyId is string && data.studyId == studyId &&
+             data.format is string && data.format in ['CSV', 'XLSX_CRF', 'XLSX_SDTM', 'PDF_TRACEABILITY', 'PDF_SUMMARY', 'JSON'] &&
+             data.fileName is string && data.fileName.size() >= 1 && data.fileName.size() <= 255 &&
+             data.localFilePath is string && data.localFilePath.size() <= 500 &&
+             data.itemCount is int && data.itemCount >= 0 && data.itemCount <= 100000 &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().keys().hasAll(['userId', 'displayName', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'displayName', 'email', 'organization', 'role', 'createdAt', 'updatedAt']) &&
+                       isValidUserProfile(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidUserProfile(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'organization', 'role', 'updatedAt']);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      match /studies/{studyId} {
+        allow get: if isOwner(userId) && isValidId(studyId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(studyId) &&
+                         incoming().keys().hasAll(['userId', 'title', 'protocolCode', 'phase', 'status', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'title', 'protocolCode', 'phase', 'therapeuticArea', 'description', 'status', 'createdAt', 'updatedAt']) &&
+                         isValidStudy(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(studyId) &&
+                         isValidStudy(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['title', 'protocolCode', 'phase', 'therapeuticArea', 'description', 'status', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(studyId);
+
+        match /documents/{documentId} {
+          allow get: if isOwner(userId) && isValidId(studyId) && isValidId(documentId);
+          allow list: if isOwner(userId) && isValidId(studyId);
+
+          allow create: if isOwner(userId) &&
+                           isValidId(studyId) &&
+                           isValidId(documentId) &&
+                           incoming().keys().hasAll(['userId', 'studyId', 'fileName', 'mimeType', 'sizeBytes', 'pageCount', 'status', 'consentGranted', 'createdAt', 'updatedAt']) &&
+                           incoming().keys().hasOnly(['userId', 'studyId', 'fileName', 'mimeType', 'sizeBytes', 'pageCount', 'sha256Hash', 'status', 'errorMessage', 'consentGranted', 'localCachePath', 'createdAt', 'updatedAt']) &&
+                           isValidDocument(incoming(), userId, studyId) &&
+                           studyExists(userId, studyId);
+
+          allow update: if isOwner(userId) &&
+                           isValidId(studyId) &&
+                           isValidId(documentId) &&
+                           isValidDocument(incoming(), userId, studyId) &&
+                           incoming().userId == existing().userId &&
+                           incoming().studyId == existing().studyId &&
+                           incoming().createdAt == existing().createdAt &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['pageCount', 'sha256Hash', 'status', 'errorMessage', 'consentGranted', 'localCachePath', 'updatedAt']);
+
+          allow delete: if isOwner(userId) && isValidId(studyId) && isValidId(documentId);
+        }
+
+        match /concepts/{conceptId} {
+          allow get: if isOwner(userId) && isValidId(studyId) && isValidId(conceptId);
+          allow list: if isOwner(userId) && isValidId(studyId);
+
+          allow create: if isOwner(userId) &&
+                           isValidId(studyId) &&
+                           isValidId(conceptId) &&
+                           incoming().keys().hasAll(['userId', 'studyId', 'documentId', 'category', 'title', 'valueText', 'sourcePage', 'sourceExcerpt', 'confidence', 'reviewStatus', 'createdAt', 'updatedAt']) &&
+                           incoming().keys().hasOnly(['userId', 'studyId', 'documentId', 'category', 'title', 'valueText', 'sourcePage', 'sectionHeading', 'sourceExcerpt', 'confidence', 'reviewStatus', 'reviewerComment', 'createdAt', 'updatedAt']) &&
+                           isValidConcept(incoming(), userId, studyId) &&
+                           studyExists(userId, studyId);
+
+          allow update: if isOwner(userId) &&
+                           isValidId(studyId) &&
+                           isValidId(conceptId) &&
+                           isValidConcept(incoming(), userId, studyId) &&
+                           incoming().userId == existing().userId &&
+                           incoming().studyId == existing().studyId &&
+                           incoming().documentId == existing().documentId &&
+                           incoming().createdAt == existing().createdAt &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['title', 'valueText', 'sourcePage', 'sectionHeading', 'sourceExcerpt', 'confidence', 'reviewStatus', 'reviewerComment', 'updatedAt']);
+
+          allow delete: if isOwner(userId) && isValidId(studyId) && isValidId(conceptId);
+        }
+
+        match /crfFields/{fieldId} {
+          allow get: if isOwner(userId) && isValidId(studyId) && isValidId(fieldId);
+          allow list: if isOwner(userId) && isValidId(studyId);
+
+          allow create: if isOwner(userId) &&
+                           isValidId(studyId) &&
+                           isValidId(fieldId) &&
+                           incoming().keys().hasAll(['userId', 'studyId', 'fieldName', 'fieldLabel', 'dataType', 'visitTimepoint', 'requiredField', 'sourcePage', 'sourceExcerpt', 'reviewStatus', 'createdAt', 'updatedAt']) &&
+                           incoming().keys().hasOnly(['userId', 'studyId', 'conceptId', 'fieldName', 'fieldLabel', 'dataType', 'unit', 'codelist', 'visitTimepoint', 'requiredField', 'sourcePage', 'sourceExcerpt', 'reviewStatus', 'reviewerComment', 'createdAt', 'updatedAt']) &&
+                           isValidCrfField(incoming(), userId, studyId) &&
+                           studyExists(userId, studyId);
+
+          allow update: if isOwner(userId) &&
+                           isValidId(studyId) &&
+                           isValidId(fieldId) &&
+                           isValidCrfField(incoming(), userId, studyId) &&
+                           incoming().userId == existing().userId &&
+                           incoming().studyId == existing().studyId &&
+                           incoming().createdAt == existing().createdAt &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['conceptId', 'fieldName', 'fieldLabel', 'dataType', 'unit', 'codelist', 'visitTimepoint', 'requiredField', 'sourcePage', 'sourceExcerpt', 'reviewStatus', 'reviewerComment', 'updatedAt']);
+
+          allow delete: if isOwner(userId) && isValidId(studyId) && isValidId(fieldId);
+        }
+
+        match /sdtmMappings/{mappingId} {
+          allow get: if isOwner(userId) && isValidId(studyId) && isValidId(mappingId);
+          allow list: if isOwner(userId) && isValidId(studyId);
+
+          allow create: if isOwner(userId) &&
+                           isValidId(studyId) &&
+                           isValidId(mappingId) &&
+                           incoming().keys().hasAll(['userId', 'studyId', 'clinicalConcept', 'sdtmDomain', 'sdtmVariable', 'rationale', 'sourcePage', 'sourceExcerpt', 'mappingStatus', 'createdAt', 'updatedAt']) &&
+                           incoming().keys().hasOnly(['userId', 'studyId', 'crfFieldId', 'conceptId', 'clinicalConcept', 'sdtmDomain', 'sdtmVariable', 'rationale', 'sourcePage', 'sourceExcerpt', 'mappingStatus', 'reviewerComment', 'createdAt', 'updatedAt']) &&
+                           isValidSdtmMapping(incoming(), userId, studyId) &&
+                           studyExists(userId, studyId);
+
+          allow update: if isOwner(userId) &&
+                           isValidId(studyId) &&
+                           isValidId(mappingId) &&
+                           isValidSdtmMapping(incoming(), userId, studyId) &&
+                           incoming().userId == existing().userId &&
+                           incoming().studyId == existing().studyId &&
+                           incoming().createdAt == existing().createdAt &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['crfFieldId', 'conceptId', 'clinicalConcept', 'sdtmDomain', 'sdtmVariable', 'rationale', 'sourcePage', 'sourceExcerpt', 'mappingStatus', 'reviewerComment', 'updatedAt']);
+
+          allow delete: if isOwner(userId) && isValidId(studyId) && isValidId(mappingId);
+        }
+
+        match /validationIssues/{issueId} {
+          allow get: if isOwner(userId) && isValidId(studyId) && isValidId(issueId);
+          allow list: if isOwner(userId) && isValidId(studyId);
+
+          allow create: if isOwner(userId) &&
+                           isValidId(studyId) &&
+                           isValidId(issueId) &&
+                           incoming().keys().hasAll(['userId', 'studyId', 'ruleCode', 'severity', 'targetType', 'targetId', 'targetLabel', 'message', 'resolved', 'createdAt', 'updatedAt']) &&
+                           incoming().keys().hasOnly(['userId', 'studyId', 'ruleCode', 'severity', 'targetType', 'targetId', 'targetLabel', 'message', 'resolved', 'createdAt', 'updatedAt']) &&
+                           isValidValidationIssue(incoming(), userId, studyId) &&
+                           studyExists(userId, studyId);
+
+          allow update: if isOwner(userId) &&
+                           isValidId(studyId) &&
+                           isValidId(issueId) &&
+                           isValidValidationIssue(incoming(), userId, studyId) &&
+                           incoming().userId == existing().userId &&
+                           incoming().studyId == existing().studyId &&
+                           incoming().createdAt == existing().createdAt &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['severity', 'message', 'resolved', 'updatedAt']);
+
+          allow delete: if isOwner(userId) && isValidId(studyId) && isValidId(issueId);
+        }
+
+        match /auditEvents/{eventId} {
+          allow get: if isOwner(userId) && isValidId(studyId) && isValidId(eventId);
+          allow list: if isOwner(userId) && isValidId(studyId);
+
+          allow create: if isOwner(userId) &&
+                           isValidId(studyId) &&
+                           isValidId(eventId) &&
+                           incoming().keys().hasAll(['userId', 'studyId', 'actorName', 'actionType', 'targetType', 'targetId', 'summary', 'createdAt']) &&
+                           incoming().keys().hasOnly(['userId', 'studyId', 'actorName', 'actionType', 'targetType', 'targetId', 'summary', 'comment', 'createdAt']) &&
+                           isValidAuditEvent(incoming(), userId, studyId) &&
+                           studyExists(userId, studyId);
+
+          allow update: if false;
+          allow delete: if isOwner(userId) && isValidId(studyId) && isValidId(eventId);
+        }
+
+        match /exports/{exportId} {
+          allow get: if isOwner(userId) && isValidId(studyId) && isValidId(exportId);
+          allow list: if isOwner(userId) && isValidId(studyId);
+
+          allow create: if isOwner(userId) &&
+                           isValidId(studyId) &&
+                           isValidId(exportId) &&
+                           incoming().keys().hasAll(['userId', 'studyId', 'format', 'fileName', 'localFilePath', 'itemCount', 'createdAt']) &&
+                           incoming().keys().hasOnly(['userId', 'studyId', 'format', 'fileName', 'localFilePath', 'itemCount', 'createdAt']) &&
+                           isValidExportRecord(incoming(), userId, studyId) &&
+                           studyExists(userId, studyId);
+
+          allow update: if false;
+          allow delete: if isOwner(userId) && isValidId(studyId) && isValidId(exportId);
+        }
+      }
+    }
+  }
+}

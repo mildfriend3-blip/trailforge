@@ -1,0 +1,231 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated researcher workspace profile.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID" },
+        "displayName": { "type": "string" },
+        "email": { "type": "string" },
+        "organization": { "type": "string" },
+        "role": {
+          "type": "string",
+          "enum": ["Clinical Data Manager", "Study Designer", "Principal Investigator", "Researcher"]
+        },
+        "createdAt": { "type": "string", "format": "date-time", "description": "FieldValue.serverTimestamp()" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "FieldValue.serverTimestamp()" }
+      },
+      "required": ["userId", "displayName", "createdAt", "updatedAt"]
+    },
+    "Study": {
+      "title": "Study",
+      "description": "Clinical trial study workspace.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "protocolCode": { "type": "string" },
+        "phase": { "type": "string" },
+        "therapeuticArea": { "type": "string" },
+        "description": { "type": "string" },
+        "status": {
+          "type": "string",
+          "enum": ["DRAFT", "PROCESSING", "IN_REVIEW", "READY_FOR_EXPORT", "ARCHIVED"]
+        },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "protocolCode", "phase", "status", "createdAt", "updatedAt"]
+    },
+    "ProtocolDocument": {
+      "title": "ProtocolDocument",
+      "description": "Uploaded clinical protocol PDF metadata and processing state.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "studyId": { "type": "string" },
+        "fileName": { "type": "string" },
+        "mimeType": { "type": "string" },
+        "sizeBytes": { "type": "integer" },
+        "pageCount": { "type": "integer" },
+        "sha256Hash": { "type": "string" },
+        "status": {
+          "type": "string",
+          "enum": ["QUEUED", "EXTRACTING", "ANALYZING", "COMPLETED", "FAILED"]
+        },
+        "errorMessage": { "type": "string" },
+        "consentGranted": { "type": "boolean" },
+        "localCachePath": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "studyId", "fileName", "mimeType", "sizeBytes", "pageCount", "status", "consentGranted", "createdAt", "updatedAt"]
+    },
+    "ExtractedConcept": {
+      "title": "ExtractedConcept",
+      "description": "Evidence-linked structured study design concept extracted from a protocol.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "studyId": { "type": "string" },
+        "documentId": { "type": "string" },
+        "category": {
+          "type": "string",
+          "enum": [
+            "STUDY_TITLE", "PROTOCOL_ID", "STUDY_PHASE", "STUDY_DESIGN",
+            "OBJECTIVES", "STUDY_ARMS", "POPULATION", "INCLUSION_CRITERIA",
+            "EXCLUSION_CRITERIA", "PRIMARY_ENDPOINTS", "SECONDARY_ENDPOINTS",
+            "VISIT_SCHEDULE", "ASSESSMENTS", "SAFETY_INFORMATION"
+          ]
+        },
+        "title": { "type": "string" },
+        "valueText": { "type": "string" },
+        "sourcePage": { "type": "integer" },
+        "sectionHeading": { "type": "string" },
+        "sourceExcerpt": { "type": "string" },
+        "confidence": { "type": "string", "enum": ["HIGH", "MEDIUM", "NEEDS_REVIEW", "UNKNOWN"] },
+        "reviewStatus": { "type": "string", "enum": ["PENDING", "APPROVED", "EDITED", "REJECTED"] },
+        "reviewerComment": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "studyId", "documentId", "category", "title", "valueText", "sourcePage", "sourceExcerpt", "confidence", "reviewStatus", "createdAt", "updatedAt"]
+    },
+    "CrfField": {
+      "title": "CrfField",
+      "description": "Proposed or human-reviewed Case Report Form field specification.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "studyId": { "type": "string" },
+        "conceptId": { "type": "string" },
+        "fieldName": { "type": "string" },
+        "fieldLabel": { "type": "string" },
+        "dataType": { "type": "string", "enum": ["TEXT", "INTEGER", "FLOAT", "DATE", "CODELIST", "BOOLEAN"] },
+        "unit": { "type": "string" },
+        "codelist": { "type": "string" },
+        "visitTimepoint": { "type": "string" },
+        "requiredField": { "type": "boolean" },
+        "sourcePage": { "type": "integer" },
+        "sourceExcerpt": { "type": "string" },
+        "reviewStatus": { "type": "string", "enum": ["PENDING", "APPROVED", "EDITED", "REJECTED"] },
+        "reviewerComment": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "studyId", "fieldName", "fieldLabel", "dataType", "visitTimepoint", "requiredField", "sourcePage", "sourceExcerpt", "reviewStatus", "createdAt", "updatedAt"]
+    },
+    "SdtmMapping": {
+      "title": "SdtmMapping",
+      "description": "Candidate CDISC SDTM variable mapping requiring expert review.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "studyId": { "type": "string" },
+        "crfFieldId": { "type": "string" },
+        "conceptId": { "type": "string" },
+        "clinicalConcept": { "type": "string" },
+        "sdtmDomain": { "type": "string" },
+        "sdtmVariable": { "type": "string" },
+        "rationale": { "type": "string" },
+        "sourcePage": { "type": "integer" },
+        "sourceExcerpt": { "type": "string" },
+        "mappingStatus": { "type": "string", "enum": ["PROPOSED", "NEEDS_REVIEW", "APPROVED", "REJECTED"] },
+        "reviewerComment": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "studyId", "clinicalConcept", "sdtmDomain", "sdtmVariable", "rationale", "sourcePage", "sourceExcerpt", "mappingStatus", "createdAt", "updatedAt"]
+    },
+    "ValidationIssue": {
+      "title": "ValidationIssue",
+      "description": "Deterministic study design validation finding.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "studyId": { "type": "string" },
+        "ruleCode": { "type": "string" },
+        "severity": { "type": "string", "enum": ["VALID", "WARNING", "NEEDS_REVIEW", "MISSING_EVIDENCE", "APPROVED"] },
+        "targetType": { "type": "string" },
+        "targetId": { "type": "string" },
+        "targetLabel": { "type": "string" },
+        "message": { "type": "string" },
+        "resolved": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "studyId", "ruleCode", "severity", "targetType", "targetId", "targetLabel", "message", "resolved", "createdAt", "updatedAt"]
+    },
+    "AuditEvent": {
+      "title": "AuditEvent",
+      "description": "Immutable review and processing audit log entry.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "studyId": { "type": "string" },
+        "actorName": { "type": "string" },
+        "actionType": { "type": "string" },
+        "targetType": { "type": "string" },
+        "targetId": { "type": "string" },
+        "summary": { "type": "string" },
+        "comment": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "studyId", "actorName", "actionType", "targetType", "targetId", "summary", "createdAt"]
+    },
+    "ExportRecord": {
+      "title": "ExportRecord",
+      "description": "Generated study export record.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "studyId": { "type": "string" },
+        "format": { "type": "string", "enum": ["CSV", "XLSX_CRF", "XLSX_SDTM", "PDF_TRACEABILITY", "PDF_SUMMARY", "JSON"] },
+        "fileName": { "type": "string" },
+        "localFilePath": { "type": "string" },
+        "itemCount": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "studyId", "format", "fileName", "localFilePath", "itemCount", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/backend/entities/UserProfile" },
+      "description": "Private authenticated user profile."
+    },
+    "/users/{userId}/studies/{studyId}": {
+      "schema": { "$ref": "#/backend/entities/Study" },
+      "description": "Clinical studies owned by the user."
+    },
+    "/users/{userId}/studies/{studyId}/documents/{documentId}": {
+      "schema": { "$ref": "#/backend/entities/ProtocolDocument" },
+      "description": "Protocol PDF metadata belonging to a study."
+    },
+    "/users/{userId}/studies/{studyId}/concepts/{conceptId}": {
+      "schema": { "$ref": "#/backend/entities/ExtractedConcept" },
+      "description": "Evidence-linked extracted protocol concepts."
+    },
+    "/users/{userId}/studies/{studyId}/crfFields/{fieldId}": {
+      "schema": { "$ref": "#/backend/entities/CrfField" },
+      "description": "CRF specification fields."
+    },
+    "/users/{userId}/studies/{studyId}/sdtmMappings/{mappingId}": {
+      "schema": { "$ref": "#/backend/entities/SdtmMapping" },
+      "description": "Candidate SDTM variable mappings."
+    },
+    "/users/{userId}/studies/{studyId}/validationIssues/{issueId}": {
+      "schema": { "$ref": "#/backend/entities/ValidationIssue" },
+      "description": "Deterministic validation issues."
+    },
+    "/users/{userId}/studies/{studyId}/auditEvents/{eventId}": {
+      "schema": { "$ref": "#/backend/entities/AuditEvent" },
+      "description": "Audit events for protocol processing and expert review."
+    },
+    "/users/{userId}/studies/{studyId}/exports/{exportId}": {
+      "schema": { "$ref": "#/backend/entities/ExportRecord" },
+      "description": "Export records generated on device."
+    }
+  }
+}

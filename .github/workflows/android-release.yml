@@ -1,0 +1,155 @@
+name: Android Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: 'Optional tag label for manual artifact builds (e.g., v1.0.0)'
+        required: false
+        default: 'v1.0.0-manual'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Test, Build & Publish Release Artifacts
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Configure JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Configure Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Validate Gradle wrapper
+        uses: gradle/actions/wrapper-validation@v4
+
+      - name: Setup Gradle cache
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Run unit & Robolectric UI tests
+        run: ./gradlew :app:testDebugUnitTest --stacktrace
+
+      - name: Run Android Lint checks
+        run: ./gradlew :app:lintDebug --stacktrace
+
+      - name: Check production signing secrets availability
+        id: signing
+        env:
+          KS_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -n "$KS_B64" ] && [ -n "$KS_PASS" ] && [ -n "$KEY_ALIAS" ] && [ -n "$KEY_PASS" ]; then
+            echo "has_signing=true" >> "$GITHUB_OUTPUT"
+            echo "Production signing secrets detected."
+          else
+            echo "has_signing=false" >> "$GITHUB_OUTPUT"
+            echo "Production signing secrets unavailable; building clearly labelled debug testing APK only."
+          fi
+
+      - name: Decode upload keystore for release build
+        if: steps.signing.outputs.has_signing == 'true'
+        env:
+          KS_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          echo "$KS_B64" | base64 --decode > "${{ runner.temp }}/release-upload.jks"
+          if [ "$KEY_ALIAS" != "upload" ]; then
+            echo "ERROR: app/build.gradle.kts signingConfigs.release expects alias 'upload', got '$KEY_ALIAS'."
+            exit 1
+          fi
+          keytool -list -keystore "${{ runner.temp }}/release-upload.jks" -storepass "$KS_PASS" -alias "$KEY_ALIAS" > /dev/null
+
+      - name: Build signed Release APK and AAB
+        if: steps.signing.outputs.has_signing == 'true'
+        env:
+          KEYSTORE_PATH: ${{ runner.temp }}/release-upload.jks
+          STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: ./gradlew :app:assembleRelease :app:bundleRelease --stacktrace
+
+      - name: Build Debug Testing APK (signing not configured)
+        if: steps.signing.outputs.has_signing != 'true'
+        run: ./gradlew :app:assembleDebug --stacktrace
+
+      - name: Prepare release deliverables and SHA256SUMS.txt
+        id: package
+        env:
+          HAS_SIGNING: ${{ steps.signing.outputs.has_signing }}
+          TAG_NAME: ${{ github.ref_name }}
+          MANUAL_TAG: ${{ github.event.inputs.release_tag }}
+        run: |
+          if [[ "${GITHUB_REF}" == refs/tags/* ]]; then
+            REL_TAG="$TAG_NAME"
+          else
+            REL_TAG="${MANUAL_TAG:-v1.0.0-manual}"
+          fi
+          echo "tag=${REL_TAG}" >> "$GITHUB_OUTPUT"
+
+          mkdir -p release-dist
+          if [ "$HAS_SIGNING" = "true" ]; then
+            cp app/build/outputs/apk/release/app-release.apk "release-dist/TrialForgeAI-${REL_TAG}-release.apk"
+            cp app/build/outputs/bundle/release/app-release.aab "release-dist/TrialForgeAI-${REL_TAG}-release.aab"
+            BUILD_MODE="Signed Release Build (APK + Play Store AAB)"
+          else
+            cp app/build/outputs/apk/debug/app-debug.apk "release-dist/TrialForgeAI-${REL_TAG}-debug-testing.apk"
+            BUILD_MODE="Unsigned/Debug Testing Build (APK only — production signing secrets not configured)"
+          fi
+
+          (cd release-dist && sha256sum TrialForgeAI-* > SHA256SUMS.txt)
+          cat release-dist/SHA256SUMS.txt
+
+          {
+            echo "## TrialForge AI ${REL_TAG}"
+            echo ""
+            echo "**Package ID**: \`com.syntaxterrors.trialforgeai\`"
+            echo "**Build Type**: ${BUILD_MODE}"
+            echo ""
+            echo "### Checksums (\`SHA256SUMS.txt\`)"
+            echo '```text'
+            cat release-dist/SHA256SUMS.txt
+            echo '```'
+            echo ""
+            echo "### Notes"
+            echo "- Debug testing APKs are signed with the Android debug key and intended for testing only."
+            echo "- Verify checksums with \`sha256sum -c SHA256SUMS.txt\` before installation."
+          } > release-dist/RELEASE_NOTES.md
+
+      - name: Cleanup temporary keystore
+        if: always()
+        run: rm -f "${{ runner.temp }}/release-upload.jks"
+
+      - name: Upload release artifacts for workflow retention
+        uses: actions/upload-artifact@v4
+        with:
+          name: TrialForgeAI-release-${{ steps.package.outputs.tag }}
+          path: release-dist/
+          if-no-files-found: error
+
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          tag_name: ${{ github.ref_name }}
+          name: TrialForge AI ${{ github.ref_name }}
+          body_path: release-dist/RELEASE_NOTES.md
+          prerelease: ${{ steps.signing.outputs.has_signing != 'true' }}
+          files: |
+            release-dist/TrialForgeAI-*
+            release-dist/SHA256SUMS.txt

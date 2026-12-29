@@ -1,0 +1,43 @@
+# Gradle & Kotlin
+*.iml
+.gradle
+.kotlin
+/build
+/app/build
+.cxx
+.externalNativeBuild
+/captures
+
+# Local IDE & SDK files
+/local.properties
+local.properties
+/.idea/caches
+/.idea/libraries
+/.idea/modules.xml
+/.idea/workspace.xml
+/.idea/navEditor.xml
+/.idea/assetWizardSettings.xml
+.DS_Store
+
+# Environment, Secrets & Signing Credentials (NEVER commit)
+.env
+*.jks
+*.keystore
+*.p12
+*.pem
+*.key
+debug.keystore
+debug.keystore.base64
+*firebase-adminsdk*.json
+service-account*.json
+
+# Emulator, Preview & Build Tooling Artifacts
+.android-preview/
+.aistudio/
+.build-outputs/
+release-dist/
+emulator-data/
+*-debug.log
+firebase-debug.log
+firestore-debug.log
+ui-debug.log
