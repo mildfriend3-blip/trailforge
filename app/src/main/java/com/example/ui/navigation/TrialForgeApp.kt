@@ -109,15 +109,22 @@ fun TrialForgeApp() {
     val userPreferences = remember(appContext) { UserPreferences(appContext) }
     val isDarkTheme by userPreferences.darkThemeEnabled.collectAsStateWithLifecycle(initialValue = true)
     val onboardingCompleted by userPreferences.onboardingCompleted.collectAsStateWithLifecycle(initialValue = false)
+    // A public CI build may not contain google-services.json. Never access Firebase.auth
+    // unless the default FirebaseApp was successfully configured.
+    val firebaseConfigured = remember(appContext) {
+        com.google.firebase.FirebaseApp.getApps(appContext).isNotEmpty()
+    }
 
     var showSplash by remember { mutableStateOf(true) }
     var showPrivacyFromAuth by remember { mutableStateOf(false) }
 
-    val currentUser by remember { Firebase.auth.authStateFlow() }
-        .collectAsStateWithLifecycle(initialValue = Firebase.auth.currentUser)
-
     TrialForgeTheme(darkTheme = isDarkTheme) {
-        when {
+        if (!firebaseConfigured) {
+            FirebaseSetupScreen()
+        } else {
+            val currentUser by remember { Firebase.auth.authStateFlow() }
+                .collectAsStateWithLifecycle(initialValue = Firebase.auth.currentUser)
+            when {
             showSplash -> {
                 SplashScreen(onSplashFinished = { showSplash = false })
             }
@@ -149,6 +156,7 @@ fun TrialForgeApp() {
                         }
                     )
                 }
+            }
             }
         }
     }
