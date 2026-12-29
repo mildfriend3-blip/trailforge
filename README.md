@@ -1,7 +1,7 @@
 # TrialForge AI
 
 [![Android CI](https://github.com/mildfriend3-blip/trailforge/actions/workflows/android-ci.yml/badge.svg?branch=main)](https://github.com/mildfriend3-blip/trailforge/actions/workflows/android-ci.yml)
-[![Download APK](https://img.shields.io/badge/Download-Android%20APK-168BCE?style=for-the-badge&logo=android&logoColor=white)](https://github.com/mildfriend3-blip/trailforge/actions/runs/52525304289)
+[![Download APK](https://img.shields.io/badge/Download-Android%20APK-168BCE?style=for-the-badge&logo=android&logoColor=white)](https://github.com/mildfriend3-blip/trailforge/releases)
 [![GitHub Releases](https://img.shields.io/badge/GitHub-Releases-24292F?style=for-the-badge&logo=github)](https://github.com/mildfriend3-blip/trailforge/releases)
 
 **AI-powered clinical study build platform transforming digital protocols into structured CRF specifications, candidate SDTM mappings, and evidence-linked study documentation.**
