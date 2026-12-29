@@ -90,6 +90,17 @@ jobs:
           KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: ./gradlew :app:assembleRelease :app:bundleRelease --stacktrace
 
+      - name: Generate ephemeral Android debug keystore for testing build
+        if: steps.signing.outputs.has_signing != 'true'
+        run: |
+          keytool -genkeypair -v \
+            -keystore debug.keystore \
+            -storepass android \
+            -alias androiddebugkey \
+            -keypass android \
+            -keyalg RSA -keysize 2048 -validity 10000 \
+            -dname "CN=Android Debug,O=Android,C=US"
+
       - name: Build Debug Testing APK (signing not configured)
         if: steps.signing.outputs.has_signing != 'true'
         run: ./gradlew :app:assembleDebug --stacktrace
